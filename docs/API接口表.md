@@ -483,7 +483,8 @@
 | threshold_desc | 心率高于 110次/分 |
 | time | 当前时间 `now_str()` |
 
-- 说明：`v1.0-vuln` 直接使用 Jinja2 `Environment().from_string(text).render(**ctx)`（漏洞基线）；`v1.1-fixed` 先校验模板（含 `{{`/`{%`/`{#` 返回 1001）再走 `${占位符}` 白名单替换。
+- 说明（漏洞基线实现，v1.0-vuln）：默认模板用 `${占位符}` 写法，Jinja2 本身不识别，因此 `app/notify.py` 的 `render_notification` 实际分两步——先把 `${名字}` 按上下文替换（未识别的原样保留），再把整段文本交给 Jinja2 `Environment().from_string(text).render(**ctx)` 渲染；漏洞点在第 2 步。对外行为不变：默认模板正常替换，`{{7*7}}` 返回 `49`。
+- 修复后（v1.1-fixed）：`render_notification` 整段替换为——先拦截 `{{`/`{%`/`{#`（返回 1001），再只做 `${占位符}` 白名单替换，不再调用 Jinja2；预览与告警 `message` 生成共用该函数，改一处两处生效。
 - 输出参数 data：`{"title": "...", "body": "..."}`。
 - 错误码：1001（长度/类型非法、修复后的非法语法）；1002；1003；1010。
 - 日志：不写操作日志。

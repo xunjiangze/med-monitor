@@ -3,12 +3,16 @@
 路由前缀：/api/notify
 - GET  /api/notify/template  获取模板与占位符（登录）
 - PUT  /api/notify/template  保存模板（管理员；v1.0-vuln 只校验类型与长度）
-- POST /api/notify/preview   预览渲染（管理员；v1.0-vuln 直接 Jinja2 渲染，漏洞点）
+- POST /api/notify/preview   预览渲染（管理员；v1.0-vuln 走 Jinja2 渲染，漏洞点）
 
-漏洞基线说明（《任务说明手册》§10.2）：
-- `render_notification(text, ctx)` 直接执行 `Environment().from_string(text).render(**ctx)`，
-  这是 CVE-2019-8341 / SSTI 的漏洞点，E 在 `fix/cve-2019-8341` 分支修复（禁止模板引擎语法 + 白名单替换）。
-- `render_notification` 同时被本模块预览接口与 `app/vitals.py` 告警生成（通过 `render_alert_message`）调用。
+漏洞基线说明（《任务说明手册》§10.2，实现细节以本文件代码为准）：
+- 默认模板使用业务占位符 `${patient_name}` 这类写法，Jinja2 不识别，因此 `render_notification(text, ctx)`
+  在基线阶段分两步：① `_replace_placeholders` 把 `${名字}` 按 ctx 替换（未识别原样保留）；② 把替换后的
+  整段文本交给 `_JINJA_ENV.from_string(pre).render(**ctx)`。漏洞点在第 ② 步（`{{7*7}}`、`{% ... %}` 会被执行）。
+- E 修复时（`fix/cve-2019-8341` 分支）把 `render_notification` **整段**改为：先拦截 `{{`、`{%`、`{#`（返回 1001），
+  再只做 §10.4 的 `${占位符}` 白名单替换并直接返回文本，**不再调用 Jinja2**；`_replace_placeholders` 可保留复用。
+- `render_notification` 同时被本模块预览接口与 `app/vitals.py` 告警生成（通过 `render_alert_message`）调用，
+  两处都随本函数一起生效，无需分别修改。
 - 漏洞基线阶段不得对 `{{`、`{%`、`{#` 做任何拦截或加沙箱，保持漏洞可复现。
 
 给 B（体征上报）：生成 `alerts.message` 时请调用
