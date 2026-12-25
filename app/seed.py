@@ -19,11 +19,7 @@ from . import create_app
 from .common import now_str
 from .db import get_db, init_db
 
-DEFAULT_TITLE_TEMPLATE = "【${level}】${patient_name} 监测告警"
-DEFAULT_BODY_TEMPLATE = (
-    "患者 ${patient_name}（${bed_no} 床，${ward}）的 ${metric_name} 为 ${value} ${unit}，"
-    "超出正常范围（${threshold_desc}），请及时处理。"
-)
+from .notify import DEFAULT_BODY_TEMPLATE, DEFAULT_TITLE_TEMPLATE
 
 SEED_USERS = [
     {"username": "admin", "password": "Admin@12345", "real_name": "系统管理员", "role": "admin", "phone": "13800000000"},
