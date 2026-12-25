@@ -204,6 +204,56 @@ def parse_pagination(default_size: int = 20, max_size: int = 100) -> tuple[int, 
     return page, page_size
 
 
+# ---------------------------------------------------------------------------
+# 字段校验辅助（G2 起各接口共用）
+# ---------------------------------------------------------------------------
+def has_control_chars(text: str) -> bool:
+    """是否包含 ASCII 控制字符（含换行、制表符等）。"""
+    return any(ord(ch) < 32 or ord(ch) == 127 for ch in text)
+
+
+def require_field(data: dict, key: str):
+    """请求体缺少必填字段 → 1001 缺少参数 <key>。"""
+    if key not in data:
+        raise ApiError(1001, f"缺少参数 {key}")
+    return data[key]
+
+
+def parse_text(value, name: str, *, min_len: int = 0, max_len: int | None = None,
+               allow_control: bool = False) -> str:
+    """校验文本字段：必须是字符串，strip 后检查长度与控制字符；失败抛 1001。"""
+    if not isinstance(value, str):
+        raise ApiError(1001, f"参数 {name} 不合法")
+    value = value.strip()
+    if len(value) < min_len or (max_len is not None and len(value) > max_len):
+        raise ApiError(1001, f"参数 {name} 不合法")
+    if not allow_control and has_control_chars(value):
+        raise ApiError(1001, f"参数 {name} 不合法")
+    return value
+
+
+def parse_number(value, name: str) -> float:
+    """校验数值字段：必须是 JSON 数字（bool 不算）且有限；失败抛 1001。"""
+    import math
+
+    if not is_number(value) or not math.isfinite(float(value)):
+        raise ApiError(1001, f"参数 {name} 不合法")
+    return float(value)
+
+
+def parse_bool(value, name: str) -> bool:
+    """校验布尔字段：必须是 JSON 布尔值（0/1 不算）；失败抛 1001。"""
+    if not isinstance(value, bool):
+        raise ApiError(1001, f"参数 {name} 不合法")
+    return value
+
+
+def like_pattern(keyword: str) -> str:
+    """把关键字转成参数化 LIKE 模式（转义 \\、%、_，SQL 需配合 ESCAPE '\\'）。"""
+    escaped = keyword.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
+
+
 def parse_int_arg(name: str, default=None, required: bool = False):
     """解析整数查询参数；未传时按 required 返回默认值或抛 1001。"""
     raw = request.args.get(name)
