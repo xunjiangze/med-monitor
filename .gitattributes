@@ -1,0 +1,9 @@
+# 统一换行符：仓库内一律 LF，检出时文本文件也保持 LF，避免五人跨 Windows/macOS 出现整文件 diff
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.pdf binary
+*.docx binary
+*.db binary
