@@ -582,3 +582,27 @@ def test_logs_invalid_query(admin_client, qs):
     resp = admin_client.get(f"/api/logs?{qs}")
     assert resp.status_code == 400, qs
     assert resp.get_json()["code"] == 1001, qs
+
+
+@pytest.mark.parametrize(
+    "qs",
+    ["page=²", "page_size=²", "page=١٢", "page=--1", "page_size=-1", "page=%2B1"],
+)
+def test_users_and_logs_reject_malformed_pagination(admin_client, qs):
+    """非 ASCII 数字（如 '²'）或带符号/空格的数字不能当成合法整数，应统一 1001 而不是 500。"""
+    for path in ("/api/users", "/api/logs"):
+        resp = admin_client.get(f"{path}?{qs}")
+        assert resp.status_code == 400, (path, qs, resp.get_data(as_text=True))
+        assert resp.get_json()["code"] == 1001, (path, qs)
+
+
+@pytest.mark.parametrize(
+    "qs",
+    ["page=²", "page_size=²", "page=١٢", "page=--1", "page_size=-1", "page=%2B1"],
+)
+def test_users_and_logs_reject_malformed_pagination(admin_client, qs):
+    """非 ASCII 数字（如 '²'）或带符号/空格的数字不能当成合法整数，应统一 1001 而不是 500。"""
+    for path in ("/api/users", "/api/logs"):
+        resp = admin_client.get(f"{path}?{qs}")
+        assert resp.status_code == 400, (path, qs, resp.get_data(as_text=True))
+        assert resp.get_json()["code"] == 1001, (path, qs)

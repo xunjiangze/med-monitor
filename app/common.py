@@ -181,26 +181,36 @@ def get_json_obj() -> dict:
     return data
 
 
+def parse_ascii_int(raw: str) -> int | None:
+    """把查询参数文本转成十进制整数；只接受 ASCII 数字（可带一个负号），非法返回 None。
+
+    不能用 str.isdigit() 判定：'²'、'١٢' 这类字符 isdigit() 为 True，但 int() 会抛 ValueError。
+    """
+    body = raw[1:] if raw.startswith("-") else raw
+    if not body or not (body.isascii() and body.isdigit()):
+        return None
+    try:
+        return int(raw)
+    except ValueError:
+        return None
+
+
 def parse_pagination(default_size: int = 20, max_size: int = 100) -> tuple[int, int]:
     """解析 page / page_size 查询参数；非法或越界统一抛 1001 分页参数不合法。"""
     raw_page = request.args.get("page", "").strip()
     raw_size = request.args.get("page_size", "").strip()
-    if raw_page == "":
-        page = 1
-    else:
-        if not raw_page.isdigit():
+    page = 1
+    if raw_page != "":
+        parsed = parse_ascii_int(raw_page)
+        if parsed is None or parsed < 1:
             raise ApiError(1001, "分页参数不合法")
-        page = int(raw_page)
-        if page < 1:
+        page = parsed
+    page_size = default_size
+    if raw_size != "":
+        parsed = parse_ascii_int(raw_size)
+        if parsed is None or parsed < 1 or parsed > max_size:
             raise ApiError(1001, "分页参数不合法")
-    if raw_size == "":
-        page_size = default_size
-    else:
-        if not raw_size.isdigit():
-            raise ApiError(1001, "分页参数不合法")
-        page_size = int(raw_size)
-        if page_size < 1 or page_size > max_size:
-            raise ApiError(1001, "分页参数不合法")
+        page_size = parsed
     return page, page_size
 
 
@@ -262,9 +272,10 @@ def parse_int_arg(name: str, default=None, required: bool = False):
             raise ApiError(1001, f"缺少参数 {name}")
         return default
     raw = raw.strip()
-    if not raw.lstrip("-").isdigit():
+    value = parse_ascii_int(raw)
+    if value is None:
         raise ApiError(1001, f"参数 {name} 必须为整数")
-    return int(raw)
+    return value
 
 
 def request_ip() -> str:
