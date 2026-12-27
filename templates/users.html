@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+
+{% block title %}用户管理{% endblock %}
+
+{% block extra_css %}<link rel="stylesheet" href="/static/css/business.css">{% endblock %}
+
+{% block content %}
+{% raw %}
+<main id="users-app" class="page-shell business-page" v-cloak>
+  <div class="page-heading"><div><p class="eyebrow">ACCESS CONTROL</p><h1>用户管理</h1><p class="page-subtitle">维护平台账号并查看当前用户权限。</p></div><span class="permission-chip">管理员</span></div>
+  <section class="card business-card">
+    <div class="toolbar"><form class="inline-form" @submit.prevent="search"><label class="sr-only" for="user-keyword">搜索用户</label><input id="user-keyword" v-model="keyword" type="search" maxlength="40" placeholder="搜索用户名或姓名"><button class="button button-primary" type="submit">查询</button><button class="button button-secondary" type="button" @click="reset">重置</button></form><span class="result-count">共 {{ total }} 人</span></div>
+    <div class="table-wrap"><table class="data-table"><thead><tr><th>ID</th><th>用户名</th><th>姓名</th><th>角色</th><th>电话</th><th>注册时间</th><th>操作</th></tr></thead><tbody><tr v-if="!items.length"><td colspan="7" class="empty-cell">暂无用户</td></tr><tr v-for="item in items" :key="item.id"><td>{{ item.id }}</td><td class="strong-cell">{{ item.username }}</td><td>{{ item.real_name }}</td><td><span :class="['status-badge', item.role === 'admin' ? 'status-critical' : 'status-ok']">{{ roleLabel(item.role) }}</span></td><td>{{ item.phone || '-' }}</td><td class="nowrap">{{ item.created_at }}</td><td><button class="text-button danger" type="button" :disabled="item.id === currentUserId" :title="item.id === currentUserId ? '不能删除自己' : '删除用户'" @click="removeUser(item)">{{ item.id === currentUserId ? '当前账号' : '删除' }}</button></td></tr></tbody></table></div>
+    <div class="pagination"><button class="button button-secondary" type="button" :disabled="page <= 1 || loading" @click="goPage(page - 1)">上一页</button><span>第 {{ page }} / {{ totalPages }} 页</span><button class="button button-secondary" type="button" :disabled="page >= totalPages || loading" @click="goPage(page + 1)">下一页</button></div>
+  </section>
+</main>
+{% endraw %}
+{% endblock %}
+
+{% block scripts %}<script>window.MED_CURRENT_USER_ID = {{ user.id|tojson }};</script><script src="/static/js/users.js"></script>{% endblock %}
