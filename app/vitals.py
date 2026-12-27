@@ -17,7 +17,6 @@ _RANGES = {
     "heart_rate": (20, 250), "systolic": (40, 300), "diastolic": (20, 200),
     "spo2": (50, 100), "temperature": (30, 45),
 }
-_PLACEHOLDER = re.compile(r"\$\{([a-zA-Z_][a-zA-Z0-9_]*)\}")
 
 
 def _read_report():
@@ -55,14 +54,6 @@ def _matches(sample, rules):
             yield rule
 
 
-def _message(body, ctx):
-    # G2 的公共渲染器会二次解释模板。含额外左花括号的文本或字段只做
-    # 单次业务占位符替换，确保患者输入始终是普通文本。
-    if "{" in _PLACEHOLDER.sub("", body) or any("{" in v for v in ctx.values()):
-        return _PLACEHOLDER.sub(lambda m: ctx.get(m[1], m[0]), body)
-    return notify.render_notification(body, ctx)
-
-
 def _create_alerts(db, patient, sample, vital_id):
     hits = list(_matches(sample, _enabled_rules(db)))
     if not hits:
@@ -79,7 +70,7 @@ def _create_alerts(db, patient, sample, vital_id):
             "INSERT INTO alerts (patient_id, vital_id, rule_id, metric, value, threshold_desc, "
             "level, message, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)",
             (patient["id"], vital_id, rule["id"], metric, value, desc, level,
-             _message(body, ctx), created_at),
+             notify.render_notification(body, ctx), created_at),
         )
         ids.append(cursor.lastrowid)
     return ids
